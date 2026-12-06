@@ -1,7 +1,10 @@
+import { ShortenerWorkspace } from '@/components/ShortenerWorkspace/ShortenerWorkspace';
+import { getAllLinks } from '@/lib/links-service';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export default function HomePage() {
-  return (
-    <main className="min-h-screen p-6">
-      <h1 className="text-base font-medium">shortener</h1>
-    </main>
-  );
+  const { links } = getAllLinks();
+  return <ShortenerWorkspace initialLinks={links} />;
 }

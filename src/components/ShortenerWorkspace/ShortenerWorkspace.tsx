@@ -1,0 +1,213 @@
+'use client';
+
+import { WarningCircle } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CreateLinkForm } from '@/components/CreateLinkForm/CreateLinkForm';
+import { HeaderBar } from '@/components/HeaderBar/HeaderBar';
+import { LinksTable } from '@/components/LinksTable/LinksTable';
+import type { LinkEvent } from '@/lib/events';
+import type { LinkRecord } from '@/lib/links-repository';
+
+interface ShortenerWorkspaceProps {
+  initialLinks: LinkRecord[];
+}
+
+export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
+  const [links, setLinks] = useState<LinkRecord[]>(initialLinks);
+  const [origin, setOrigin] = useState('http://localhost:3000');
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [tableError, setTableError] = useState<string | null>(null);
+  const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
+  const [flashedIds, setFlashedIds] = useState<Set<number>>(new Set());
+  const flashTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+  const originHost = useMemo(() => {
+    try {
+      return new URL(origin).host;
+    } catch {
+      return 'localhost:3000';
+    }
+  }, [origin]);
+
+  const totalClicks = useMemo(
+    () => links.reduce((sum, item) => sum + item.clicks, 0),
+    [links],
+  );
+
+  const triggerClickFlash = useCallback((id: number) => {
+    setFlashedIds((prev) => new Set(prev).add(id));
+    const existing = flashTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      setFlashedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      flashTimersRef.current.delete(id);
+    }, 650);
+    flashTimersRef.current.set(id, timer);
+  }, []);
+
+  const refreshLinks = useCallback(async () => {
+    try {
+      const response = await fetch('/api/links', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = (await response.json()) as { links?: LinkRecord[] };
+      if (Array.isArray(data.links)) {
+        setLinks(data.links);
+        setTableError(null);
+      }
+    } catch {
+      // Keep current list on transient network blip
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      return;
+    }
+
+    const source = new EventSource('/api/events');
+
+    source.onopen = () => {
+      setIsLiveConnected(true);
+    };
+
+    source.onerror = () => {
+      setIsLiveConnected(false);
+    };
+
+    source.onmessage = (message) => {
+      try {
+        const event = JSON.parse(message.data) as LinkEvent;
+        if (event.type === 'link:created') {
+          setLinks((prev) => {
+            if (prev.some((item) => item.id === event.payload.link.id)) {
+              return prev;
+            }
+            return [event.payload.link, ...prev];
+          });
+        } else if (event.type === 'link:clicked') {
+          setLinks((prev) =>
+            prev.map((item) =>
+              item.id === event.payload.link.id ? event.payload.link : item,
+            ),
+          );
+          triggerClickFlash(event.payload.link.id);
+        } else if (event.type === 'link:deleted') {
+          setLinks((prev) => prev.filter((item) => item.id !== event.payload.id));
+        }
+      } catch {
+        // Ignore non-JSON heartbeat comments
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshLinks();
+      }
+    };
+
+    const handleFocus = () => {
+      void refreshLinks();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
+
+    const timers = flashTimersRef.current;
+    return () => {
+      source.close();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, [refreshLinks, triggerClickFlash]);
+
+  const handleCreated = useCallback((link: LinkRecord) => {
+    setLinks((prev) => {
+      if (prev.some((item) => item.id === link.id)) return prev;
+      return [link, ...prev];
+    });
+    setTableError(null);
+  }, []);
+
+  const handleDelete = useCallback(async (id: number) => {
+    setDeletingIds((prev) => new Set(prev).add(id));
+    setTableError(null);
+
+    try {
+      const response = await fetch(`/api/links/${id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        setTableError(payload.error?.message ?? 'No se pudo eliminar el enlace.');
+        return;
+      }
+
+      setLinks((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setTableError('Error de conexión al eliminar el enlace.');
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <HeaderBar
+        totalLinks={links.length}
+        totalClicks={totalClicks}
+        originHost={originHost}
+        isLiveConnected={isLiveConnected}
+      />
+
+      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+        <CreateLinkForm originHost={originHost} onCreated={handleCreated} />
+
+        {tableError ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-md border border-status-error-border bg-status-error-bg px-3.5 py-2.5 text-xs text-status-error-fg"
+          >
+            <span className="flex items-center gap-2">
+              <WarningCircle size={14} weight="fill" aria-hidden="true" />
+              <span>{tableError}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void refreshLinks()}
+              className="font-medium underline underline-offset-2"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : null}
+
+        <LinksTable
+          links={links}
+          origin={origin}
+          isLoading={false}
+          deletingIds={deletingIds}
+          flashedIds={flashedIds}
+          onDelete={handleDelete}
+        />
+      </main>
+    </div>
+  );
+}

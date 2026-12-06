@@ -1,1 +1,64 @@
 @import "tailwindcss";
+
+@theme inline {
+  /* Semantic surfaces */
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-subtle: #F4F4F5;
+
+  /* Hairline structural borders */
+  --color-border-subtle: #EAEAEA;
+  --color-border-default: #E5E5E5;
+  --color-border-strong: #D4D4D4;
+
+  /* Text hierarchy (charcoal off-black, never pure #000000) */
+  --color-fg-primary: #111111;
+  --color-fg-secondary: #525252;
+  --color-fg-muted: #737373;
+
+  /* Single functional accent */
+  --color-accent: #111111;
+  --color-accent-hover: #262626;
+  --color-accent-fg: #FFFFFF;
+
+  /* Muted semantic feedback tokens */
+  --color-status-error-bg: #FDEBEC;
+  --color-status-error-fg: #9F2F2D;
+  --color-status-error-border: #F5C2C7;
+
+  --color-status-success-bg: #EDF3EC;
+  --color-status-success-fg: #2E5A32;
+  --color-status-success-border: #C8DFC6;
+
+  /* Typography */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-fg-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+/* Visible focus ring for keyboard navigation */
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-fg-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
