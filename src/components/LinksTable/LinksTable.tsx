@@ -64,16 +64,16 @@ export function LinksTable({
         <table className="w-full table-fixed border-collapse text-left">
           <thead>
             <tr className="border-b border-border-default bg-canvas text-[11px] font-medium uppercase tracking-wider text-fg-muted">
-              <th scope="col" className="w-[34%] px-4 py-2.5">
+              <th scope="col" className="w-[30%] px-4 py-2.5">
                 Enlace corto
               </th>
-              <th scope="col" className="w-[36%] px-4 py-2.5">
+              <th scope="col" className="w-[37%] px-4 py-2.5">
                 Destino original
               </th>
-              <th scope="col" className="w-[10%] px-4 py-2.5 text-right">
+              <th scope="col" className="w-[9%] px-4 py-2.5 text-right">
                 Clics
               </th>
-              <th scope="col" className="w-[13%] px-4 py-2.5 text-right">
+              <th scope="col" className="w-[17%] px-4 py-2.5 text-right">
                 Creado
               </th>
               <th scope="col" className="w-[7%] px-4 py-2.5 text-right">
@@ -136,7 +136,7 @@ export function LinksTable({
                     </span>
                   </td>
 
-                  <td className="px-4 py-2.5 text-right font-mono text-[11px] tabular-nums text-fg-muted">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-[11px] tabular-nums text-fg-muted">
                     {formatShortTimestamp(link.createdAt)}
                   </td>
 
