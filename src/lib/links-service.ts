@@ -4,8 +4,14 @@ import { emitLinkEvent } from '@/lib/events';
 import {
   LinksRepository,
   isUniqueConstraintError,
+  type ILinksRepository,
   type LinkRecord,
 } from '@/lib/links-repository';
+import {
+  PostgresLinksRepository,
+  getPostgresPool,
+  resolvePostgresUrl,
+} from '@/lib/postgres-repository';
 import { generateSlug } from '@/lib/slug';
 import { validateCreateLinkInput } from '@/lib/validation';
 
@@ -24,23 +30,44 @@ interface LinksServiceOptions {
   maxCollisionRetries?: number;
 }
 
+const globalForPgRepo = globalThis as typeof globalThis & {
+  __lishortPgRepos?: Map<string, PostgresLinksRepository>;
+};
+
+export function getDefaultRepository(): ILinksRepository {
+  const pgUrl = resolvePostgresUrl();
+  if (pgUrl) {
+    if (!globalForPgRepo.__lishortPgRepos) {
+      globalForPgRepo.__lishortPgRepos = new Map();
+    }
+    let repo = globalForPgRepo.__lishortPgRepos.get(pgUrl);
+    if (!repo) {
+      repo = new PostgresLinksRepository(getPostgresPool(pgUrl));
+      globalForPgRepo.__lishortPgRepos.set(pgUrl, repo);
+    }
+    return repo;
+  }
+
+  return new LinksRepository(getDatabase());
+}
+
 export class LinksService {
-  private readonly repo: LinksRepository;
+  private readonly repo: ILinksRepository;
   private readonly slugFn: () => string;
   private readonly maxCollisionRetries: number;
 
-  constructor(repo?: LinksRepository, options?: LinksServiceOptions) {
-    this.repo = repo ?? new LinksRepository(getDatabase());
+  constructor(repo?: ILinksRepository, options?: LinksServiceOptions) {
+    this.repo = repo ?? getDefaultRepository();
     this.slugFn = options?.generateSlug ?? (() => generateSlug());
     this.maxCollisionRetries = options?.maxCollisionRetries ?? 5;
   }
 
-  createShortLink(rawInput: unknown): LinkRecord {
+  async createShortLink(rawInput: unknown): Promise<LinkRecord> {
     const { targetUrl, customSlug } = validateCreateLinkInput(rawInput);
 
     if (customSlug !== undefined) {
       try {
-        const created = this.repo.insert({ slug: customSlug, targetUrl });
+        const created = await this.repo.insert({ slug: customSlug, targetUrl });
         emitLinkEvent({ type: 'link:created', payload: { link: created } });
         return created;
       } catch (error) {
@@ -54,7 +81,7 @@ export class LinksService {
     for (let attempt = 0; attempt < this.maxCollisionRetries; attempt += 1) {
       const candidate = this.slugFn();
       try {
-        const created = this.repo.insert({ slug: candidate, targetUrl });
+        const created = await this.repo.insert({ slug: candidate, targetUrl });
         emitLinkEvent({ type: 'link:created', payload: { link: created } });
         return created;
       } catch (error) {
@@ -67,8 +94,8 @@ export class LinksService {
     throw new Error('No fue posible generar un alias único. Intenta nuevamente.');
   }
 
-  getAllLinks(): LinksListResponse {
-    const links = this.repo.listAll();
+  async getAllLinks(): Promise<LinksListResponse> {
+    const links = await this.repo.listAll();
     const totalClicks = links.reduce((sum, item) => sum + item.clicks, 0);
     return {
       links,
@@ -79,11 +106,11 @@ export class LinksService {
     };
   }
 
-  resolveSlugAndRecordClick(slug: string): LinkRecord | null {
+  async resolveSlugAndRecordClick(slug: string): Promise<LinkRecord | null> {
     const trimmed = slug.trim();
     if (!trimmed) return null;
 
-    const updated = this.repo.incrementClickBySlug(trimmed);
+    const updated = await this.repo.incrementClickBySlug(trimmed);
     if (!updated) {
       return null;
     }
@@ -92,8 +119,8 @@ export class LinksService {
     return updated;
   }
 
-  removeLink(id: number): number {
-    const deleted = this.repo.deleteById(id);
+  async removeLink(id: number): Promise<number> {
+    const deleted = await this.repo.deleteById(id);
     if (!deleted) {
       throw new NotFoundError(`No se encontró un enlace con ID ${id}.`);
     }
@@ -104,21 +131,21 @@ export class LinksService {
 }
 
 export function getLinksService(): LinksService {
-  return new LinksService(new LinksRepository(getDatabase()));
+  return new LinksService(getDefaultRepository());
 }
 
-export function createShortLink(rawInput: unknown): LinkRecord {
+export async function createShortLink(rawInput: unknown): Promise<LinkRecord> {
   return getLinksService().createShortLink(rawInput);
 }
 
-export function getAllLinks(): LinksListResponse {
+export async function getAllLinks(): Promise<LinksListResponse> {
   return getLinksService().getAllLinks();
 }
 
-export function resolveSlugAndRecordClick(slug: string): LinkRecord | null {
+export async function resolveSlugAndRecordClick(slug: string): Promise<LinkRecord | null> {
   return getLinksService().resolveSlugAndRecordClick(slug);
 }
 
-export function removeLink(id: number): number {
+export async function removeLink(id: number): Promise<number> {
   return getLinksService().removeLink(id);
 }

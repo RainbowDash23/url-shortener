@@ -18,11 +18,11 @@ describe('LinksService with embedded SQLite', () => {
     db.close();
   });
 
-  it('creates a short link with an auto-generated 6-character slug and emits link:created', () => {
+  it('creates a short link with an auto-generated 6-character slug and emits link:created', async () => {
     const received: LinkEvent[] = [];
     const unsubscribe = subscribeLinkEvents((event) => received.push(event));
 
-    const created = service.createShortLink({
+    const created = await service.createShortLink({
       targetUrl: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/302',
     });
 
@@ -37,22 +37,22 @@ describe('LinksService with embedded SQLite', () => {
     expect(received[0]).toEqual({ type: 'link:created', payload: { link: created } });
   });
 
-  it('creates a custom slug and rejects case-insensitive duplicates with SlugConflictError', () => {
-    const first = service.createShortLink({
+  it('creates a custom slug and rejects case-insensitive duplicates with SlugConflictError', async () => {
+    const first = await service.createShortLink({
       targetUrl: 'https://nextjs.org/docs',
       customSlug: 'Docs-Next',
     });
     expect(first.slug).toBe('Docs-Next');
 
-    expect(() =>
+    await expect(
       service.createShortLink({
         targetUrl: 'https://react.dev',
         customSlug: 'docs-next',
       }),
-    ).toThrow(SlugConflictError);
+    ).rejects.toThrow(SlugConflictError);
   });
 
-  it('retries auto-generated slug collisions automatically', () => {
+  it('retries auto-generated slug collisions automatically', async () => {
     const generator = vi
       .fn<() => string>()
       .mockReturnValueOnce('abc234')
@@ -63,16 +63,16 @@ describe('LinksService with embedded SQLite', () => {
       generateSlug: generator,
     });
 
-    const first = collidingService.createShortLink({ targetUrl: 'https://example.com/1' });
-    const second = collidingService.createShortLink({ targetUrl: 'https://example.com/2' });
+    const first = await collidingService.createShortLink({ targetUrl: 'https://example.com/1' });
+    const second = await collidingService.createShortLink({ targetUrl: 'https://example.com/2' });
 
     expect(first.slug).toBe('abc234');
     expect(second.slug).toBe('xyz789');
     expect(generator).toHaveBeenCalledTimes(3);
   });
 
-  it('atomically increments click count and emits link:clicked on resolve', () => {
-    const created = service.createShortLink({
+  it('atomically increments click count and emits link:clicked on resolve', async () => {
+    const created = await service.createShortLink({
       targetUrl: 'https://sqlite.org/wal.html',
       customSlug: 'wal',
     });
@@ -80,9 +80,9 @@ describe('LinksService with embedded SQLite', () => {
     const received: LinkEvent[] = [];
     const unsubscribe = subscribeLinkEvents((event) => received.push(event));
 
-    const firstHit = service.resolveSlugAndRecordClick('WAL');
-    const secondHit = service.resolveSlugAndRecordClick('wal');
-    const missing = service.resolveSlugAndRecordClick('does-not-exist');
+    const firstHit = await service.resolveSlugAndRecordClick('WAL');
+    const secondHit = await service.resolveSlugAndRecordClick('wal');
+    const missing = await service.resolveSlugAndRecordClick('does-not-exist');
 
     unsubscribe();
 
@@ -94,20 +94,20 @@ describe('LinksService with embedded SQLite', () => {
     expect(received.filter((e) => e.type === 'link:clicked')).toHaveLength(2);
   });
 
-  it('lists links newest first with accurate aggregate stats', () => {
-    const a = service.createShortLink({ targetUrl: 'https://example.com/a', customSlug: 'first' });
-    const b = service.createShortLink({ targetUrl: 'https://example.com/b', customSlug: 'second' });
-    service.resolveSlugAndRecordClick('first');
-    service.resolveSlugAndRecordClick('first');
-    service.resolveSlugAndRecordClick('second');
+  it('lists links newest first with accurate aggregate stats', async () => {
+    const a = await service.createShortLink({ targetUrl: 'https://example.com/a', customSlug: 'first' });
+    const b = await service.createShortLink({ targetUrl: 'https://example.com/b', customSlug: 'second' });
+    await service.resolveSlugAndRecordClick('first');
+    await service.resolveSlugAndRecordClick('first');
+    await service.resolveSlugAndRecordClick('second');
 
-    const { links, stats } = service.getAllLinks();
+    const { links, stats } = await service.getAllLinks();
     expect(links.map((l) => l.id)).toEqual([b.id, a.id]);
     expect(stats).toEqual({ totalLinks: 2, totalClicks: 3 });
   });
 
-  it('deletes an existing link, emits link:deleted, and throws NotFoundError when missing', () => {
-    const created = service.createShortLink({
+  it('deletes an existing link, emits link:deleted, and throws NotFoundError when missing', async () => {
+    const created = await service.createShortLink({
       targetUrl: 'https://example.com/delete-me',
       customSlug: 'bye',
     });
@@ -115,12 +115,12 @@ describe('LinksService with embedded SQLite', () => {
     const received: LinkEvent[] = [];
     const unsubscribe = subscribeLinkEvents((event) => received.push(event));
 
-    const deletedId = service.removeLink(created.id);
+    const deletedId = await service.removeLink(created.id);
     unsubscribe();
 
     expect(deletedId).toBe(created.id);
     expect(received).toEqual([{ type: 'link:deleted', payload: { id: created.id } }]);
-    expect(service.getAllLinks().links).toHaveLength(0);
-    expect(() => service.removeLink(created.id)).toThrow(NotFoundError);
+    expect((await service.getAllLinks()).links).toHaveLength(0);
+    await expect(service.removeLink(created.id)).rejects.toThrow(NotFoundError);
   });
 });

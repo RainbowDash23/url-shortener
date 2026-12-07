@@ -14,7 +14,7 @@ export async function DELETE(_request: Request, context: RouteContext): Promise<
   try {
     const { id: rawId } = await context.params;
     const id = parsePositiveIntId(rawId);
-    const deletedId = removeLink(id);
+    const deletedId = await removeLink(id);
     return NextResponse.json({ deletedId }, { status: 200 });
   } catch (error) {
     return errorResponse(error);

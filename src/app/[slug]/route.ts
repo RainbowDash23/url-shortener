@@ -100,7 +100,7 @@ function renderNotFoundHtml(slug: string): string {
 
 export async function GET(_request: Request, context: SlugRouteContext): Promise<Response> {
   const { slug } = await context.params;
-  const link = resolveSlugAndRecordClick(slug);
+  const link = await resolveSlugAndRecordClick(slug);
 
   if (!link) {
     return new Response(renderNotFoundHtml(slug), {

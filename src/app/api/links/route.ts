@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<NextResponse> {
   try {
-    const data = getAllLinks();
+    const data = await getAllLinks();
     return NextResponse.json(data, {
       status: 200,
       headers: {
@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const link = createShortLink(body);
+    const link = await createShortLink(body);
     return NextResponse.json({ link }, { status: 201 });
   } catch (error) {
     return errorResponse(error);
