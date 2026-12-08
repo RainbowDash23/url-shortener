@@ -50,7 +50,7 @@ function isValidHttpUrl(value: string): boolean {
 
 const createLinkSchema = z.object({
   targetUrl: z
-    .string({ required_error: 'Ingresa una URL de destino.' })
+    .string({ error: 'Ingresa una URL de destino.' })
     .transform((v) => v.trim())
     .refine((v) => v.length > 0, {
       message: 'Ingresa una URL de destino.',
@@ -74,7 +74,7 @@ const createLinkSchema = z.object({
 
       if (slug.length < 2 || slug.length > 40) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'El alias debe tener entre 2 y 40 caracteres.',
         });
         return;
@@ -82,7 +82,7 @@ const createLinkSchema = z.object({
 
       if (!SLUG_REGEX.test(slug)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'Usa solo letras, números y guiones simples (sin espacios ni barras).',
         });
         return;
@@ -90,7 +90,7 @@ const createLinkSchema = z.object({
 
       if (RESERVED_SLUGS.has(slug.toLowerCase())) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: `El alias "/${slug}" está reservado por el sistema.`,
         });
       }

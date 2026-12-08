@@ -1,11 +1,28 @@
+# Dependencies & build output
 /node_modules
 /.next
 /.vercel
 /out
 /coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Local databases & runtime files
 /data/*.db
 /data/*.db-wal
 /data/*.db-shm
-.env*.local
-*.tsbuildinfo
-next-env.d.ts
+*.sqlite
+*.sqlite3
+*.log
+
+# Environment files & secrets (keep only placeholder template)
+.env
+.env.*
+!.env.example
+
+# Certificates & private keys
+*.pem
+*.key
+*.cert
+*.p12
+*.pfx
