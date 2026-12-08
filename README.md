@@ -1,24 +1,44 @@
-# shortener
+# lishort
 
-Acortador de URLs 100 % local con interfaz utilitaria minimalista, redirección HTTP `302` real, contador de clics en tiempo real vía SSE y persistencia SQLite embebida sin servicios externos.
+Acortador de URLs minimalista con interfaz utilitaria en modo claro/oscuro, redirección HTTP `302` real, conteo atómico de clics y persistencia dual: **SQLite embebido en local** y **PostgreSQL (Neon / Vercel Marketplace) 24/7 en producción**.
 
 ## Stack
 
 - **Framework:** Next.js 15 (App Router) + React 19 + TypeScript
-- **Estilos e iconografía:** Tailwind CSS v4 (tokens semánticos en `src/app/globals.css`), `Geist` + `JetBrains Mono` (`next/font/google`) y `@phosphor-icons/react`
-- **Persistencia:** SQLite nativo mediante `node:sqlite` (Node.js 22.5+ / 25+) en `data/links.db` con modo `WAL`
+- **Estilos e iconografía:** Tailwind CSS v4 (tokens semánticos claro/oscuro auditados con WCAG 2.2 AA en `src/app/globals.css`), `Geist` + `JetBrains Mono` (`next/font/google`) y `@phosphor-icons/react`
+- **Persistencia dual:**
+  - **Local (sin variables de entorno):** SQLite nativo (`node:sqlite`, modo `WAL`) en `data/links.db`
+  - **Producción (Vercel / Neon):** PostgreSQL vía `pg` cuando existe `POSTGRES_URL` o `DATABASE_URL` (creación automática de tabla e índices al primer acceso)
 - **Validación y pruebas:** Zod + Vitest (`@testing-library/react`, `jsdom`)
 
-## Inicio rápido
+## Inicio rápido en local
 
-Requisitos: Node.js `>= 22.5` (verificado en `v25.2.1`) y `pnpm`.
+Requisitos: Node.js `>= 22.5` y `pnpm`.
 
 ```bash
 pnpm install
 pnpm run dev
 ```
 
-Abre `http://localhost:3000`. La base de datos `data/links.db` se inicializa automáticamente al primer acceso.
+Abre `http://localhost:3000`. En local la app usa `data/links.db` sin configuración adicional y sincroniza clics al instante por SSE.
+
+## Despliegue 24/7 en Vercel (`lishort.vercel.app` o dominio propio)
+
+Para que tus enlaces acortados funcionen en todo momento desde cualquier dispositivo sin tener tu PC encendido:
+
+1. **Inicia sesión y vincula el proyecto en Vercel:**
+   ```bash
+   vercel login
+   vercel link --repo
+   ```
+   *(O importa `https://github.com/RainbowDash23/url-shortener` desde vercel.com nombrando el proyecto `lishort` para obtener `https://lishort.vercel.app/[slug]`).*
+2. **Añade PostgreSQL (Neon) con 1 clic en Vercel:**
+   - En tu proyecto de Vercel ve a **Storage → Create Database → Neon (Postgres)**.
+   - Vercel inyecta automáticamente `POSTGRES_URL` / `DATABASE_URL`. Al recibir la primera petición, `lishort` crea la tabla `links` y sus índices automáticamente.
+3. **(Opcional) Dominio propio o URL canónica:**
+   - Configura `NEXT_PUBLIC_BASE_URL` (ver `.env.example`) si quieres fijar un dominio personalizado como `https://lishort.link`.
+4. **Despliegue a producción:**
+   - Cada `git push` a `main` despliega automáticamente, o ejecuta `vercel --prod`.
 
 ## Scripts disponibles
 
@@ -35,44 +55,31 @@ Abre `http://localhost:3000`. La base de datos `data/links.db` se inicializa aut
 ```text
 src/
 ├── app/
-│   ├── layout.tsx              # Tipografía Geist + JetBrains Mono y shell HTML
-│   ├── globals.css             # Tokens semánticos Tailwind v4 y accesibilidad
-│   ├── page.tsx                # Server Component con carga inicial directa desde SQLite
+│   ├── layout.tsx              # Tipografía Geist + JetBrains Mono y script anti-FOUC de tema
+│   ├── globals.css             # Tokens semánticos claro/oscuro (WCAG 2.2 AA) y accesibilidad
+│   ├── page.tsx                # Server Component con carga inicial directa desde DB
 │   ├── not-found.tsx           # Respuesta 404 limpia
 │   ├── [slug]/route.ts         # Redirección HTTP 302 (Cache-Control: no-store) + conteo atómico
 │   └── api/
 │       ├── links/route.ts      # GET (listar + estadísticas) y POST (crear enlace)
 │       ├── links/[id]/route.ts # DELETE (eliminar enlace)
-│       └── events/route.ts     # GET stream SSE para refresco en tiempo real
+│       └── events/route.ts     # GET stream SSE para entorno local
 ├── components/
-│   ├── HeaderBar/              # Cabecera de altura fija con métricas y estado SSE
+│   ├── HeaderBar/              # Cabecera fija con marca lishort, métricas y ThemeToggle
+│   ├── ThemeToggle/            # Alternador claro/oscuro persistente en localStorage
 │   ├── CreateLinkForm/         # Input de URL, alias colapsable y validación inline
 │   ├── LinksTable/             # Tabla densa, CopyButton, confirmación inline y skeleton
-│   └── ShortenerWorkspace/     # Sincronización cliente con EventSource
+│   └── ShortenerWorkspace/     # Sincronización SSE (local) o polling visible (serverless)
 └── lib/
-    ├── db.ts                   # Conexión singleton node:sqlite (WAL) y esquema
-    ├── links-repository.ts     # Consultas SQL parametrizadas
-    ├── links-service.ts        # Lógica de negocio, reintento de colisiones y eventos
+    ├── db.ts                   # Conexión singleton node:sqlite (local)
+    ├── postgres-repository.ts  # Pool pg + esquema PostgreSQL optimizado (producción)
+    ├── links-repository.ts     # Interfaz ILinksRepository + implementación SQLite
+    ├── links-service.ts        # Selección automática SQLite/Postgres, colisiones y eventos
     ├── slug.ts                 # Generador criptográfico de 6 chars sin caracteres ambiguos
     ├── validation.ts           # Esquemas Zod (http/https y lista negra de rutas reservadas)
     ├── errors.ts               # Errores de dominio tipados (404, 409, 422)
-    ├── events.ts               # Bus de eventos en memoria para SSE
+    ├── events.ts               # Bus de eventos en memoria para SSE local
     └── http.ts                 # Serialización consistente de respuestas de error
-```
-
-## Esquema SQLite
-
-```sql
-CREATE TABLE IF NOT EXISTS links (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-  target_url    TEXT    NOT NULL,
-  clicks        INTEGER NOT NULL DEFAULT 0,
-  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  last_click_at TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_links_created_at ON links (created_at DESC);
 ```
 
 ## Endpoints
@@ -80,5 +87,5 @@ CREATE INDEX IF NOT EXISTS idx_links_created_at ON links (created_at DESC);
 - `GET /api/links` — Devuelve `{ links, stats: { totalLinks, totalClicks } }`.
 - `POST /api/links` — Recibe `{ targetUrl, customSlug? }`; responde `201`, `400`, `409` (alias duplicado) o `422` (validación).
 - `DELETE /api/links/[id]` — Elimina el enlace por ID; responde `200`, `404` o `422`.
-- `GET /api/events` — Stream `text/event-stream` (`link:created`, `link:clicked`, `link:deleted`).
-- `GET /[slug]` — Redirección `302 Found` con `Cache-Control: no-store, no-cache, must-revalidate` para garantizar que cada visita incremente el contador real de clics.
+- `GET /api/events` — Stream `text/event-stream` en entorno local.
+- `GET /[slug]` — Redirección `302 Found` con `Cache-Control: no-store, no-cache, must-revalidate` para conteo exacto de clics.
