@@ -17,9 +17,11 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'shortener — Utilidad local de enlaces',
-  description: 'Acortador de URLs local con redirección HTTP 302 y persistencia SQLite.',
+  title: 'lishort — Acortador de enlaces',
+  description: 'Acortador de URLs minimalista con redirección HTTP 302 y conteo real de clics.',
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var k='lishort-theme';var s=localStorage.getItem(k);var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -27,8 +29,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${geist.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-canvas text-fg-primary font-sans antialiased selection:bg-accent selection:text-accent-fg">
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${geist.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-canvas text-fg-primary font-sans antialiased transition-colors duration-150 selection:bg-accent selection:text-accent-fg">
         {children}
       </body>
     </html>

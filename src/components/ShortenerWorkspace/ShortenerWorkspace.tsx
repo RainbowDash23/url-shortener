@@ -3,7 +3,7 @@
 import { WarningCircle } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CreateLinkForm } from '@/components/CreateLinkForm/CreateLinkForm';
-import { HeaderBar } from '@/components/HeaderBar/HeaderBar';
+import { HeaderBar, type SyncMode } from '@/components/HeaderBar/HeaderBar';
 import { LinksTable } from '@/components/LinksTable/LinksTable';
 import type { LinkEvent } from '@/lib/events';
 import type { LinkRecord } from '@/lib/links-repository';
@@ -12,10 +12,20 @@ interface ShortenerWorkspaceProps {
   initialLinks: LinkRecord[];
 }
 
+const POLL_INTERVAL_MS = 5_000;
+
+function resolveConfiguredOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  return 'http://localhost:3000';
+}
+
 export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
   const [links, setLinks] = useState<LinkRecord[]>(initialLinks);
-  const [origin, setOrigin] = useState('http://localhost:3000');
-  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [origin, setOrigin] = useState<string>(resolveConfiguredOrigin);
+  const [syncMode, setSyncMode] = useState<SyncMode>('sync');
   const [tableError, setTableError] = useState<string | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
   const [flashedIds, setFlashedIds] = useState<Set<number>>(new Set());
@@ -25,7 +35,7 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
     try {
       return new URL(origin).host;
     } catch {
-      return 'localhost:3000';
+      return 'lishort.vercel.app';
     }
   }, [origin]);
 
@@ -55,59 +65,84 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
       if (!response.ok) return;
       const data = (await response.json()) as { links?: LinkRecord[] };
       if (Array.isArray(data.links)) {
-        setLinks(data.links);
+        setLinks((prev) => {
+          const prevClicks = new Map(prev.map((item) => [item.id, item.clicks]));
+          for (const nextLink of data.links!) {
+            const oldClicks = prevClicks.get(nextLink.id);
+            if (oldClicks !== undefined && nextLink.clicks > oldClicks) {
+              triggerClickFlash(nextLink.id);
+            }
+          }
+          return data.links!;
+        });
         setTableError(null);
       }
     } catch {
       // Keep current list on transient network blip
     }
-  }, []);
+  }, [triggerClickFlash]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.origin) {
+    const configured = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+    if (!configured && typeof window !== 'undefined' && window.location.origin) {
       setOrigin(window.location.origin);
     }
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    if (typeof window === 'undefined') {
       return;
     }
 
-    const source = new EventSource('/api/events');
+    const hostname = window.location.hostname;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+    let source: EventSource | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-    source.onopen = () => {
-      setIsLiveConnected(true);
-    };
+    if (isLocalHost && typeof EventSource !== 'undefined') {
+      source = new EventSource('/api/events');
 
-    source.onerror = () => {
-      setIsLiveConnected(false);
-    };
+      source.onopen = () => {
+        setSyncMode('live');
+      };
 
-    source.onmessage = (message) => {
-      try {
-        const event = JSON.parse(message.data) as LinkEvent;
-        if (event.type === 'link:created') {
-          setLinks((prev) => {
-            if (prev.some((item) => item.id === event.payload.link.id)) {
-              return prev;
-            }
-            return [event.payload.link, ...prev];
-          });
-        } else if (event.type === 'link:clicked') {
-          setLinks((prev) =>
-            prev.map((item) =>
-              item.id === event.payload.link.id ? event.payload.link : item,
-            ),
-          );
-          triggerClickFlash(event.payload.link.id);
-        } else if (event.type === 'link:deleted') {
-          setLinks((prev) => prev.filter((item) => item.id !== event.payload.id));
+      source.onerror = () => {
+        setSyncMode('offline');
+      };
+
+      source.onmessage = (message) => {
+        try {
+          const event = JSON.parse(message.data) as LinkEvent;
+          if (event.type === 'link:created') {
+            setLinks((prev) => {
+              if (prev.some((item) => item.id === event.payload.link.id)) {
+                return prev;
+              }
+              return [event.payload.link, ...prev];
+            });
+          } else if (event.type === 'link:clicked') {
+            setLinks((prev) =>
+              prev.map((item) =>
+                item.id === event.payload.link.id ? event.payload.link : item,
+              ),
+            );
+            triggerClickFlash(event.payload.link.id);
+          } else if (event.type === 'link:deleted') {
+            setLinks((prev) => prev.filter((item) => item.id !== event.payload.id));
+          }
+        } catch {
+          // Ignore non-JSON heartbeat comments
         }
-      } catch {
-        // Ignore non-JSON heartbeat comments
-      }
-    };
+      };
+    } else {
+      // Serverless-safe periodic refresh only while the tab is visible
+      setSyncMode('sync');
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void refreshLinks();
+        }
+      }, POLL_INTERVAL_MS);
+    }
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -124,7 +159,8 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
 
     const timers = flashTimersRef.current;
     return () => {
-      source.close();
+      source?.close();
+      if (pollTimer) clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
       for (const timer of timers.values()) {
@@ -174,7 +210,7 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
         totalLinks={links.length}
         totalClicks={totalClicks}
         originHost={originHost}
-        isLiveConnected={isLiveConnected}
+        syncMode={syncMode}
       />
 
       <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">

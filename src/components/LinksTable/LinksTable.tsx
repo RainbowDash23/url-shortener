@@ -48,7 +48,7 @@ export function LinksTable({
       >
         <p className="text-sm font-medium text-fg-primary">Aún no hay enlaces acortados</p>
         <p className="mt-1 text-xs text-fg-muted">
-          Pega una URL en el campo superior para generar el primer enlace local.
+          Pega una URL en el campo superior para generar tu primer enlace corto.
         </p>
       </section>
     );

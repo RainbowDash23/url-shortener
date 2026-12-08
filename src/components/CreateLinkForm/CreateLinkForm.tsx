@@ -92,7 +92,7 @@ export function CreateLinkForm({ originHost, onCreated }: CreateLinkFormProps) {
     } catch {
       setFeedback({
         kind: 'error',
-        message: 'Sin conexión con el servidor local. Verifica que la instancia siga activa.',
+        message: 'Sin conexión con el servidor. Intenta nuevamente en unos segundos.',
       });
     } finally {
       setIsSubmitting(false);

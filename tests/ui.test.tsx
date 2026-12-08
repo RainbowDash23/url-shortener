@@ -1,22 +1,57 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateLinkForm } from '@/components/CreateLinkForm/CreateLinkForm';
+import { HeaderBar } from '@/components/HeaderBar/HeaderBar';
 import { CopyButton } from '@/components/LinksTable/CopyButton';
 import { LinksTable } from '@/components/LinksTable/LinksTable';
+import { ThemeToggle } from '@/components/ThemeToggle/ThemeToggle';
 import type { LinkRecord } from '@/lib/links-repository';
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
+
+beforeEach(() => {
+  Object.defineProperty(window, 'localStorage', {
+    value: createMemoryStorage(),
+    configurable: true,
+    writable: true,
+  });
+});
 
 afterEach(() => {
   cleanup();
+  document.documentElement.classList.remove('dark');
   vi.restoreAllMocks();
 });
 
-describe('Minimalist URL Shortener UI components', () => {
+describe('Minimalist lishort UI components', () => {
   it('renders a clean empty state when no links exist', () => {
     render(
       <LinksTable
         links={[]}
-        origin="http://localhost:3000"
+        origin="https://lishort.vercel.app"
         isLoading={false}
         onDelete={vi.fn()}
       />,
@@ -28,7 +63,7 @@ describe('Minimalist URL Shortener UI components', () => {
 
   it('toggles collapsible custom alias input with proper ARIA attributes and validates inline', async () => {
     const onCreated = vi.fn();
-    render(<CreateLinkForm originHost="localhost:3000" onCreated={onCreated} />);
+    render(<CreateLinkForm originHost="lishort.vercel.app" onCreated={onCreated} />);
 
     const urlInput = screen.getByLabelText(/URL de destino/i);
     expect(urlInput).toBeTruthy();
@@ -41,7 +76,6 @@ describe('Minimalist URL Shortener UI components', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByLabelText(/Alias personalizado/i)).toBeTruthy();
 
-    // Submit empty URL -> inline validation error without network call
     const submitBtn = screen.getByRole('button', { name: /Acortar/i });
     fireEvent.click(submitBtn);
 
@@ -59,7 +93,7 @@ describe('Minimalist URL Shortener UI components', () => {
       configurable: true,
     });
 
-    render(<CopyButton value="http://localhost:3000/abc234" slug="abc234" />);
+    render(<CopyButton value="https://lishort.vercel.app/abc234" slug="abc234" />);
 
     const copyBtn = screen.getByRole('button', { name: /Copiar enlace corto \/abc234/i });
     expect(copyBtn.textContent).toContain('Copiar');
@@ -67,7 +101,7 @@ describe('Minimalist URL Shortener UI components', () => {
     fireEvent.click(copyBtn);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('http://localhost:3000/abc234');
+      expect(writeText).toHaveBeenCalledWith('https://lishort.vercel.app/abc234');
       expect(copyBtn.textContent).toContain('Copiado');
     });
   });
@@ -88,7 +122,7 @@ describe('Minimalist URL Shortener UI components', () => {
     render(
       <LinksTable
         links={sampleLinks}
-        origin="http://localhost:3000"
+        origin="https://lishort.vercel.app"
         isLoading={false}
         onDelete={onDelete}
       />,
@@ -106,5 +140,41 @@ describe('Minimalist URL Shortener UI components', () => {
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalledWith(7);
     });
+  });
+
+  it('toggles dark and light mode, updates html.dark class, and persists preference in localStorage', () => {
+    render(<ThemeToggle />);
+
+    const btn = screen.getByRole('button', { name: /Cambiar a modo oscuro/i });
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    fireEvent.click(btn);
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(window.localStorage.getItem('lishort-theme')).toBe('dark');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(btn.getAttribute('aria-label')).toMatch(/Cambiar a modo claro/i);
+
+    fireEvent.click(btn);
+
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(window.localStorage.getItem('lishort-theme')).toBe('light');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('renders HeaderBar with lishort branding, live metrics, and theme toggle', () => {
+    render(
+      <HeaderBar
+        totalLinks={3}
+        totalClicks={21}
+        originHost="lishort.vercel.app"
+        syncMode="live"
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('lishort');
+    expect(screen.getByText('lishort.vercel.app')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Cambiar a modo/i })).toBeTruthy();
   });
 });

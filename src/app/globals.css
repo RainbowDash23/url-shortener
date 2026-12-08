@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-@theme inline {
-  /* Semantic surfaces */
+@theme {
+  /* Semantic surfaces — Light theme (default) */
   --color-canvas: #FAFAFA;
   --color-surface: #FFFFFF;
   --color-subtle: #F4F4F5;
@@ -9,12 +9,12 @@
   /* Hairline structural borders */
   --color-border-subtle: #EAEAEA;
   --color-border-default: #E5E5E5;
-  --color-border-strong: #D4D4D4;
+  --color-border-strong: #8A8A8A;
 
   /* Text hierarchy (charcoal off-black, never pure #000000) */
   --color-fg-primary: #111111;
   --color-fg-secondary: #525252;
-  --color-fg-muted: #737373;
+  --color-fg-muted: #666666;
 
   /* Single functional accent */
   --color-accent: #111111;
@@ -24,19 +24,56 @@
   /* Muted semantic feedback tokens */
   --color-status-error-bg: #FDEBEC;
   --color-status-error-fg: #9F2F2D;
-  --color-status-error-border: #F5C2C7;
+  --color-status-error-border: #C96A6E;
 
   --color-status-success-bg: #EDF3EC;
   --color-status-success-fg: #2E5A32;
-  --color-status-success-border: #C8DFC6;
+  --color-status-success-border: #6E9E72;
+}
 
-  /* Typography */
+@theme inline {
+  /* Typography linked to next/font variables on <html> */
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
   color-scheme: light;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+
+  /* Semantic surfaces — Utilitarian monochrome dark mode (no neon, no pure #000000) */
+  --color-canvas: #0A0A0A;
+  --color-surface: #121212;
+  --color-subtle: #1C1C1C;
+
+  /* Hairline structural borders */
+  --color-border-subtle: #222222;
+  --color-border-default: #2B2B2B;
+  --color-border-strong: #737373;
+
+  /* Text hierarchy */
+  --color-fg-primary: #F5F5F5;
+  --color-fg-secondary: #B3B3B3;
+  --color-fg-muted: #9A9A9A;
+
+  /* Single functional accent (inverted monochrome) */
+  --color-accent: #F5F5F5;
+  --color-accent-hover: #E5E5E5;
+  --color-accent-fg: #0A0A0A;
+
+  /* Muted semantic feedback tokens (WCAG 2.2 AA tuned for dark surfaces) */
+  --color-status-error-bg: #2A1215;
+  --color-status-error-fg: #F89696;
+  --color-status-error-border: #B3555D;
+
+  --color-status-success-bg: #112416;
+  --color-status-success-fg: #7DD38A;
+  --color-status-success-border: #4B8F56;
 }
 
 body {

@@ -23,31 +23,57 @@ function renderNotFoundHtml(slug: string): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>404 — Enlace no encontrado</title>
+    <title>404 — lishort</title>
     <style>
-      :root { color-scheme: light; }
+      :root {
+        color-scheme: light dark;
+        --bg: #FAFAFA;
+        --surface: #FFFFFF;
+        --subtle: #F4F4F5;
+        --border: #E5E5E5;
+        --fg: #111111;
+        --fg-2: #525252;
+        --fg-muted: #666666;
+        --accent: #111111;
+        --accent-hover: #262626;
+        --accent-fg: #FFFFFF;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0A0A0A;
+          --surface: #121212;
+          --subtle: #1C1C1C;
+          --border: #2B2B2B;
+          --fg: #F5F5F5;
+          --fg-2: #B3B3B3;
+          --fg-muted: #9A9A9A;
+          --accent: #F5F5F5;
+          --accent-hover: #E5E5E5;
+          --accent-fg: #0A0A0A;
+        }
+      }
       body {
         margin: 0;
         min-height: 100vh;
         display: grid;
         place-items: center;
-        background: #FAFAFA;
-        color: #111111;
+        background: var(--bg);
+        color: var(--fg);
         font-family: system-ui, -apple-system, sans-serif;
         padding: 24px;
       }
       main {
         width: 100%;
         max-width: 440px;
-        background: #FFFFFF;
-        border: 1px solid #E5E5E5;
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 8px;
         padding: 24px;
       }
       .code {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 12px;
-        color: #737373;
+        color: var(--fg-muted);
         margin: 0 0 8px;
       }
       h1 {
@@ -59,17 +85,17 @@ function renderNotFoundHtml(slug: string): string {
       p {
         font-size: 14px;
         line-height: 1.5;
-        color: #525252;
+        color: var(--fg-2);
         margin: 0 0 20px;
       }
       code {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        background: #F4F4F5;
-        border: 1px solid #E5E5E5;
+        background: var(--subtle);
+        border: 1px solid var(--border);
         border-radius: 4px;
         padding: 1px 6px;
         font-size: 13px;
-        color: #111111;
+        color: var(--fg);
       }
       a {
         display: inline-flex;
@@ -77,22 +103,22 @@ function renderNotFoundHtml(slug: string): string {
         justify-content: center;
         height: 36px;
         padding: 0 14px;
-        background: #111111;
-        color: #FFFFFF;
+        background: var(--accent);
+        color: var(--accent-fg);
         text-decoration: none;
         font-size: 13px;
         font-weight: 500;
         border-radius: 6px;
       }
-      a:hover { background: #262626; }
+      a:hover { background: var(--accent-hover); }
     </style>
   </head>
   <body>
     <main>
-      <p class="code">HTTP 404</p>
+      <p class="code">HTTP 404 · lishort</p>
       <h1>Enlace corto no encontrado</h1>
-      <p>El alias <code>/${safeSlug}</code> no existe o fue eliminado de esta instancia local.</p>
-      <a href="/">Volver al acortador</a>
+      <p>El alias <code>/${safeSlug}</code> no existe o fue eliminado.</p>
+      <a href="/">Volver a lishort</a>
     </main>
   </body>
 </html>`;
