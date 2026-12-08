@@ -32,6 +32,7 @@ function loadSqliteModule(): NodeSqliteModule {
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS links (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id      TEXT,
   slug          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
   target_url    TEXT    NOT NULL,
   clicks        INTEGER NOT NULL DEFAULT 0,
@@ -41,6 +42,15 @@ CREATE TABLE IF NOT EXISTS links (
 
 CREATE INDEX IF NOT EXISTS idx_links_created_at ON links (created_at DESC);
 `;
+
+function ensureOwnerColumn(db: SqliteDatabase): void {
+  const columns = db.prepare('PRAGMA table_info(links)').all();
+  const hasOwnerId = columns.some((col) => String(col.name) === 'owner_id');
+  if (!hasOwnerId) {
+    db.exec('ALTER TABLE links ADD COLUMN owner_id TEXT;');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_links_owner_created ON links (owner_id, created_at DESC, id DESC);');
+}
 
 export function resolveDatabasePath(customPath?: string): string {
   if (customPath) return customPath;
@@ -67,6 +77,7 @@ export function createDatabase(dbPath?: string): SqliteDatabase {
   }
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA_SQL);
+  ensureOwnerColumn(db);
 
   return db;
 }

@@ -1,4 +1,5 @@
-import { subscribeLinkEvents, type LinkEvent } from '@/lib/events';
+import { subscribeOwnerLinkEvents, type LinkEvent } from '@/lib/events';
+import { resolveOwnerIdFromCookieHeader } from '@/lib/owner-session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic';
 const HEARTBEAT_INTERVAL_MS = 20_000;
 
 export async function GET(request: Request): Promise<Response> {
+  const ownerId = resolveOwnerIdFromCookieHeader(request.headers.get('cookie'));
   const encoder = new TextEncoder();
   let cleanup: (() => void) | null = null;
 
@@ -26,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
         safeEnqueue(`data: ${JSON.stringify(event)}\n\n`);
       };
 
-      const unsubscribe = subscribeLinkEvents(onEvent);
+      const unsubscribe = ownerId ? subscribeOwnerLinkEvents(ownerId, onEvent) : () => {};
       const heartbeat = setInterval(() => {
         safeEnqueue(': ping\n\n');
       }, HEARTBEAT_INTERVAL_MS);
@@ -46,7 +48,6 @@ export async function GET(request: Request): Promise<Response> {
       cleanup = teardown;
       request.signal.addEventListener('abort', teardown, { once: true });
 
-      // Flush initial comment so EventSource transitions to OPEN immediately
       safeEnqueue(': connected\n\n');
     },
     cancel() {
@@ -58,8 +59,9 @@ export async function GET(request: Request): Promise<Response> {
     status: 200,
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'private, no-cache, no-transform',
       Connection: 'keep-alive',
+      Vary: 'Cookie',
       'X-Accel-Buffering': 'no',
     },
   });

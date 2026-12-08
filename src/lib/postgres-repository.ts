@@ -1,5 +1,9 @@
 import { Pool } from 'pg';
-import type { ILinksRepository, LinkRecord } from '@/lib/links-repository';
+import type {
+  ClickResolutionResult,
+  ILinksRepository,
+  LinkRecord,
+} from '@/lib/links-repository';
 
 export interface PostgresQueryResult {
   rows: Record<string, unknown>[];
@@ -13,6 +17,7 @@ export interface PostgresQueryClient {
 const POSTGRES_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS links (
   id            BIGSERIAL PRIMARY KEY,
+  owner_id      TEXT,
   slug          TEXT NOT NULL,
   target_url    TEXT NOT NULL,
   clicks        INTEGER NOT NULL DEFAULT 0,
@@ -20,8 +25,9 @@ CREATE TABLE IF NOT EXISTS links (
   last_click_at TIMESTAMPTZ
 );
 
+ALTER TABLE links ADD COLUMN IF NOT EXISTS owner_id TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_links_slug_lower ON links (LOWER(slug));
-CREATE INDEX IF NOT EXISTS idx_links_created_at_id ON links (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_links_owner_created ON links (owner_id, created_at DESC, id DESC);
 `;
 
 function toIsoTimestamp(value: unknown): string {
@@ -117,12 +123,14 @@ export class PostgresLinksRepository implements ILinksRepository {
     await this.schemaReady;
   }
 
-  async listAll(): Promise<LinkRecord[]> {
+  async listByOwner(ownerId: string): Promise<LinkRecord[]> {
     await this.ensureSchema();
     const result = await this.client.query(
       `SELECT id, slug, target_url, clicks, created_at, last_click_at
        FROM links
+       WHERE owner_id = $1
        ORDER BY created_at DESC, id DESC`,
+      [ownerId],
     );
     return result.rows.map(mapPostgresRow);
   }
@@ -139,13 +147,17 @@ export class PostgresLinksRepository implements ILinksRepository {
     return result.rows[0] ? mapPostgresRow(result.rows[0]) : null;
   }
 
-  async insert(params: { slug: string; targetUrl: string }): Promise<LinkRecord> {
+  async insert(params: {
+    ownerId: string;
+    slug: string;
+    targetUrl: string;
+  }): Promise<LinkRecord> {
     await this.ensureSchema();
     const result = await this.client.query(
-      `INSERT INTO links (slug, target_url)
-       VALUES ($1, $2)
+      `INSERT INTO links (owner_id, slug, target_url)
+       VALUES ($1, $2, $3)
        RETURNING id, slug, target_url, clicks, created_at, last_click_at`,
-      [params.slug, params.targetUrl],
+      [params.ownerId, params.slug, params.targetUrl],
     );
     const row = result.rows[0];
     if (!row) {
@@ -154,22 +166,31 @@ export class PostgresLinksRepository implements ILinksRepository {
     return mapPostgresRow(row);
   }
 
-  async incrementClickBySlug(slug: string): Promise<LinkRecord | null> {
+  async incrementClickBySlug(slug: string): Promise<ClickResolutionResult | null> {
     await this.ensureSchema();
     const result = await this.client.query(
       `UPDATE links
        SET clicks = clicks + 1,
            last_click_at = NOW()
        WHERE LOWER(slug) = LOWER($1)
-       RETURNING id, slug, target_url, clicks, created_at, last_click_at`,
+       RETURNING id, owner_id, slug, target_url, clicks, created_at, last_click_at`,
       [slug],
     );
-    return result.rows[0] ? mapPostgresRow(result.rows[0]) : null;
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      link: mapPostgresRow(row),
+      ownerId:
+        row.owner_id === null || row.owner_id === undefined ? null : String(row.owner_id),
+    };
   }
 
-  async deleteById(id: number): Promise<boolean> {
+  async deleteByIdForOwner(id: number, ownerId: string): Promise<boolean> {
     await this.ensureSchema();
-    const result = await this.client.query(`DELETE FROM links WHERE id = $1`, [id]);
+    const result = await this.client.query(
+      `DELETE FROM links WHERE id = $1 AND owner_id = $2`,
+      [id, ownerId],
+    );
     return (result.rowCount ?? 0) > 0;
   }
 }

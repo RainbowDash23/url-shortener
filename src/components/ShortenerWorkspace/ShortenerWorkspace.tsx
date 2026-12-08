@@ -24,6 +24,7 @@ function resolveConfiguredOrigin(): string {
 
 export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
   const [links, setLinks] = useState<LinkRecord[]>(initialLinks);
+  const [hasSession, setHasSession] = useState(initialLinks.length > 0);
   const [origin, setOrigin] = useState<string>(resolveConfiguredOrigin);
   const [syncMode, setSyncMode] = useState<SyncMode>('sync');
   const [tableError, setTableError] = useState<string | null>(null);
@@ -168,9 +169,10 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
       }
       timers.clear();
     };
-  }, [refreshLinks, triggerClickFlash]);
+  }, [hasSession, refreshLinks, triggerClickFlash]);
 
   const handleCreated = useCallback((link: LinkRecord) => {
+    setHasSession(true);
     setLinks((prev) => {
       if (prev.some((item) => item.id === link.id)) return prev;
       return [link, ...prev];

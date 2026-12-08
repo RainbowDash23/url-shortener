@@ -62,13 +62,13 @@ export class LinksService {
     this.maxCollisionRetries = options?.maxCollisionRetries ?? 5;
   }
 
-  async createShortLink(rawInput: unknown): Promise<LinkRecord> {
+  async createShortLink(rawInput: unknown, ownerId: string): Promise<LinkRecord> {
     const { targetUrl, customSlug } = validateCreateLinkInput(rawInput);
 
     if (customSlug !== undefined) {
       try {
-        const created = await this.repo.insert({ slug: customSlug, targetUrl });
-        emitLinkEvent({ type: 'link:created', payload: { link: created } });
+        const created = await this.repo.insert({ ownerId, slug: customSlug, targetUrl });
+        emitLinkEvent(ownerId, { type: 'link:created', payload: { link: created } });
         return created;
       } catch (error) {
         if (isUniqueConstraintError(error)) {
@@ -81,8 +81,8 @@ export class LinksService {
     for (let attempt = 0; attempt < this.maxCollisionRetries; attempt += 1) {
       const candidate = this.slugFn();
       try {
-        const created = await this.repo.insert({ slug: candidate, targetUrl });
-        emitLinkEvent({ type: 'link:created', payload: { link: created } });
+        const created = await this.repo.insert({ ownerId, slug: candidate, targetUrl });
+        emitLinkEvent(ownerId, { type: 'link:created', payload: { link: created } });
         return created;
       } catch (error) {
         if (!isUniqueConstraintError(error)) {
@@ -94,8 +94,15 @@ export class LinksService {
     throw new Error('No fue posible generar un alias único. Intenta nuevamente.');
   }
 
-  async getAllLinks(): Promise<LinksListResponse> {
-    const links = await this.repo.listAll();
+  async getLinksForOwner(ownerId: string | null): Promise<LinksListResponse> {
+    if (!ownerId) {
+      return {
+        links: [],
+        stats: { totalLinks: 0, totalClicks: 0 },
+      };
+    }
+
+    const links = await this.repo.listByOwner(ownerId);
     const totalClicks = links.reduce((sum, item) => sum + item.clicks, 0);
     return {
       links,
@@ -110,22 +117,26 @@ export class LinksService {
     const trimmed = slug.trim();
     if (!trimmed) return null;
 
-    const updated = await this.repo.incrementClickBySlug(trimmed);
-    if (!updated) {
+    const result = await this.repo.incrementClickBySlug(trimmed);
+    if (!result) {
       return null;
     }
 
-    emitLinkEvent({ type: 'link:clicked', payload: { link: updated } });
-    return updated;
+    emitLinkEvent(result.ownerId, { type: 'link:clicked', payload: { link: result.link } });
+    return result.link;
   }
 
-  async removeLink(id: number): Promise<number> {
-    const deleted = await this.repo.deleteById(id);
+  async removeLinkForOwner(id: number, ownerId: string | null): Promise<number> {
+    if (!ownerId) {
+      throw new NotFoundError(`No se encontró un enlace con ID ${id}.`);
+    }
+
+    const deleted = await this.repo.deleteByIdForOwner(id, ownerId);
     if (!deleted) {
       throw new NotFoundError(`No se encontró un enlace con ID ${id}.`);
     }
 
-    emitLinkEvent({ type: 'link:deleted', payload: { id } });
+    emitLinkEvent(ownerId, { type: 'link:deleted', payload: { id } });
     return id;
   }
 }
@@ -134,18 +145,18 @@ export function getLinksService(): LinksService {
   return new LinksService(getDefaultRepository());
 }
 
-export async function createShortLink(rawInput: unknown): Promise<LinkRecord> {
-  return getLinksService().createShortLink(rawInput);
+export async function createShortLink(rawInput: unknown, ownerId: string): Promise<LinkRecord> {
+  return getLinksService().createShortLink(rawInput, ownerId);
 }
 
-export async function getAllLinks(): Promise<LinksListResponse> {
-  return getLinksService().getAllLinks();
+export async function getLinksForOwner(ownerId: string | null): Promise<LinksListResponse> {
+  return getLinksService().getLinksForOwner(ownerId);
 }
 
 export async function resolveSlugAndRecordClick(slug: string): Promise<LinkRecord | null> {
   return getLinksService().resolveSlugAndRecordClick(slug);
 }
 
-export async function removeLink(id: number): Promise<number> {
-  return getLinksService().removeLink(id);
+export async function removeLinkForOwner(id: number, ownerId: string | null): Promise<number> {
+  return getLinksService().removeLinkForOwner(id, ownerId);
 }

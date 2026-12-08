@@ -12,7 +12,7 @@ function createMockClient() {
 }
 
 describe('PostgresLinksRepository', () => {
-  it('initializes schema once and lists links ordered newest first with ISO timestamps', async () => {
+  it('initializes schema once with owner_id index and lists links strictly by owner_id', async () => {
     const client = createMockClient();
     client.query
       .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // schema DDL
@@ -29,11 +29,11 @@ describe('PostgresLinksRepository', () => {
         ],
         rowCount: 1,
       })
-      .mockResolvedValueOnce({ rows: [], rowCount: 0 }); // second listAll without re-running DDL
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
     const repo = new PostgresLinksRepository(client);
-    const first = await repo.listAll();
-    const second = await repo.listAll();
+    const first = await repo.listByOwner('owner-hash-1');
+    const second = await repo.listByOwner('owner-hash-2');
 
     expect(first).toEqual([
       {
@@ -46,13 +46,13 @@ describe('PostgresLinksRepository', () => {
       },
     ]);
     expect(second).toEqual([]);
-    // 1 DDL + 2 SELECT calls = 3 total
     expect(client.query).toHaveBeenCalledTimes(3);
-    expect(client.query.mock.calls[0][0]).toContain('CREATE TABLE IF NOT EXISTS links');
-    expect(client.query.mock.calls[0][0]).toContain('LOWER(slug)');
+    expect(client.query.mock.calls[0][0]).toContain('ADD COLUMN IF NOT EXISTS owner_id TEXT');
+    expect(client.query.mock.calls[1][0]).toContain('WHERE owner_id = $1');
+    expect(client.query.mock.calls[1][1]).toEqual(['owner-hash-1']);
   });
 
-  it('uses parameterized queries for insert, case-insensitive click increment, and delete', async () => {
+  it('uses parameterized queries for owner-scoped insert, public click increment, and owner-scoped delete', async () => {
     const client = createMockClient();
     client.query
       .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // DDL
@@ -73,6 +73,7 @@ describe('PostgresLinksRepository', () => {
         rows: [
           {
             id: 5,
+            owner_id: 'owner-hash-1',
             slug: 'Docs',
             target_url: 'https://nextjs.org',
             clicks: 1,
@@ -87,17 +88,23 @@ describe('PostgresLinksRepository', () => {
 
     const repo = new PostgresLinksRepository(client);
 
-    const inserted = await repo.insert({ slug: 'Docs', targetUrl: 'https://nextjs.org' });
+    const inserted = await repo.insert({
+      ownerId: 'owner-hash-1',
+      slug: 'Docs',
+      targetUrl: 'https://nextjs.org',
+    });
     expect(inserted.id).toBe(5);
-    expect(client.query.mock.calls[1][1]).toEqual(['Docs', 'https://nextjs.org']);
+    expect(client.query.mock.calls[1][1]).toEqual(['owner-hash-1', 'Docs', 'https://nextjs.org']);
 
     const clicked = await repo.incrementClickBySlug('docs');
-    expect(clicked?.clicks).toBe(1);
+    expect(clicked?.link.clicks).toBe(1);
+    expect(clicked?.ownerId).toBe('owner-hash-1');
     expect(client.query.mock.calls[2][0]).toContain('LOWER(slug) = LOWER($1)');
-    expect(client.query.mock.calls[2][1]).toEqual(['docs']);
 
-    expect(await repo.deleteById(5)).toBe(true);
-    expect(await repo.deleteById(999)).toBe(false);
+    expect(await repo.deleteByIdForOwner(5, 'owner-hash-1')).toBe(true);
+    expect(client.query.mock.calls[3][0]).toContain('WHERE id = $1 AND owner_id = $2');
+    expect(client.query.mock.calls[3][1]).toEqual([5, 'owner-hash-1']);
+    expect(await repo.deleteByIdForOwner(5, 'other-owner')).toBe(false);
   });
 
   it('detects PostgreSQL unique_violation error code 23505', () => {

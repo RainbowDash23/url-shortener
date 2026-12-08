@@ -82,6 +82,12 @@ src/
     └── http.ts                 # Serialización consistente de respuestas de error
 ```
 
+## Seguridad y privacidad
+
+- **Aislamiento por usuario (anti-IDOR):** Cada navegador recibe una cookie opaca `HttpOnly`, `SameSite=Lax` y `Secure` (`lioshort_sid`, 256 bits de entropía criptográfica) al crear su primer enlace. En base de datos solo se guarda su hash `SHA-256` (`owner_id`), nunca el token ni contraseñas. Cada usuario únicamente puede listar, ver clics y eliminar sus propios enlaces (`Cache-Control: private, no-store`, `Vary: Cookie`), mientras las redirecciones `GET /[slug]` siguen siendo públicas.
+- **Protección CSRF y cabeceras HTTP:** Validación `Origin` vs `Host` en `POST`/`DELETE`, cabeceras `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y `HSTS` en `next.config.ts`.
+- **Cero secretos en el repositorio:** `.gitignore` bloquea `.env`, `.env.*` (salvo `.env.example`), `.vercel`, bases locales y claves privadas.
+
 ## Endpoints
 
 - `GET /api/links` — Devuelve `{ links, stats: { totalLinks, totalClicks } }`.

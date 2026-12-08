@@ -1,5 +1,9 @@
 import type { SqliteDatabase } from '@/lib/db';
 
+/**
+ * Public API shape for a shortened link.
+ * Intentionally excludes internal owner_id to prevent sensitive data exposure.
+ */
 export interface LinkRecord {
   id: number;
   slug: string;
@@ -9,12 +13,17 @@ export interface LinkRecord {
   lastClickAt: string | null;
 }
 
+export interface ClickResolutionResult {
+  link: LinkRecord;
+  ownerId: string | null;
+}
+
 export interface ILinksRepository {
-  listAll(): Promise<LinkRecord[]>;
+  listByOwner(ownerId: string): Promise<LinkRecord[]>;
   findBySlug(slug: string): Promise<LinkRecord | null>;
-  insert(params: { slug: string; targetUrl: string }): Promise<LinkRecord>;
-  incrementClickBySlug(slug: string): Promise<LinkRecord | null>;
-  deleteById(id: number): Promise<boolean>;
+  insert(params: { ownerId: string; slug: string; targetUrl: string }): Promise<LinkRecord>;
+  incrementClickBySlug(slug: string): Promise<ClickResolutionResult | null>;
+  deleteByIdForOwner(id: number, ownerId: string): Promise<boolean>;
 }
 
 function mapRow(row: Record<string, unknown>): LinkRecord {
@@ -49,13 +58,14 @@ export function isUniqueConstraintError(error: unknown): boolean {
 export class LinksRepository implements ILinksRepository {
   constructor(private readonly db: SqliteDatabase) {}
 
-  async listAll(): Promise<LinkRecord[]> {
+  async listByOwner(ownerId: string): Promise<LinkRecord[]> {
     const stmt = this.db.prepare(
       `SELECT id, slug, target_url, clicks, created_at, last_click_at
        FROM links
+       WHERE owner_id = ?
        ORDER BY created_at DESC, id DESC`,
     );
-    return stmt.all().map(mapRow);
+    return stmt.all(ownerId).map(mapRow);
   }
 
   async findBySlug(slug: string): Promise<LinkRecord | null> {
@@ -69,34 +79,43 @@ export class LinksRepository implements ILinksRepository {
     return row ? mapRow(row) : null;
   }
 
-  async insert(params: { slug: string; targetUrl: string }): Promise<LinkRecord> {
+  async insert(params: {
+    ownerId: string;
+    slug: string;
+    targetUrl: string;
+  }): Promise<LinkRecord> {
     const stmt = this.db.prepare(
-      `INSERT INTO links (slug, target_url)
-       VALUES (?, ?)
+      `INSERT INTO links (owner_id, slug, target_url)
+       VALUES (?, ?, ?)
        RETURNING id, slug, target_url, clicks, created_at, last_click_at`,
     );
-    const row = stmt.get(params.slug, params.targetUrl);
+    const row = stmt.get(params.ownerId, params.slug, params.targetUrl);
     if (!row) {
       throw new Error('Failed to insert link record.');
     }
     return mapRow(row);
   }
 
-  async incrementClickBySlug(slug: string): Promise<LinkRecord | null> {
+  async incrementClickBySlug(slug: string): Promise<ClickResolutionResult | null> {
     const stmt = this.db.prepare(
       `UPDATE links
        SET clicks = clicks + 1,
            last_click_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE slug = ?
-       RETURNING id, slug, target_url, clicks, created_at, last_click_at`,
+       RETURNING id, owner_id, slug, target_url, clicks, created_at, last_click_at`,
     );
     const row = stmt.get(slug);
-    return row ? mapRow(row) : null;
+    if (!row) return null;
+    return {
+      link: mapRow(row),
+      ownerId:
+        row.owner_id === null || row.owner_id === undefined ? null : String(row.owner_id),
+    };
   }
 
-  async deleteById(id: number): Promise<boolean> {
-    const stmt = this.db.prepare(`DELETE FROM links WHERE id = ?`);
-    const result = stmt.run(id);
+  async deleteByIdForOwner(id: number, ownerId: string): Promise<boolean> {
+    const stmt = this.db.prepare(`DELETE FROM links WHERE id = ? AND owner_id = ?`);
+    const result = stmt.run(id, ownerId);
     return Number(result.changes) > 0;
   }
 }

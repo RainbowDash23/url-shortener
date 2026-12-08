@@ -5,6 +5,12 @@ import { DELETE as deleteLinkById } from '@/app/api/links/[id]/route';
 import { GET as listLinks, POST as createLink } from '@/app/api/links/route';
 import { closeAllDatabases } from '@/lib/db';
 
+function getCookiePair(response: Response): string {
+  const header = response.headers.get('set-cookie');
+  if (!header) throw new Error('Missing Set-Cookie header');
+  return header.split(';')[0];
+}
+
 describe('API route handlers and /[slug] redirect', () => {
   const originalDbPath = process.env.DATABASE_PATH;
 
@@ -22,7 +28,7 @@ describe('API route handlers and /[slug] redirect', () => {
     }
   });
 
-  it('creates, lists, redirects (302 + no-store + click count), and deletes links', async () => {
+  it('creates, lists, redirects (302 + no-store + click count), and deletes links for the owner', async () => {
     const createReq = new Request('http://localhost:3000/api/links', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -34,6 +40,7 @@ describe('API route handlers and /[slug] redirect', () => {
 
     const createRes = await createLink(createReq);
     expect(createRes.status).toBe(201);
+    const cookie = getCookiePair(createRes);
     const createdBody = (await createRes.json()) as {
       link: { id: number; slug: string; targetUrl: string; clicks: number };
     };
@@ -44,7 +51,7 @@ describe('API route handlers and /[slug] redirect', () => {
     const dupRes = await createLink(
       new Request('http://localhost:3000/api/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({
           targetUrl: 'https://example.org',
           customSlug: 'MINIMAL',
@@ -64,8 +71,10 @@ describe('API route handlers and /[slug] redirect', () => {
     expect(redirectRes.headers.get('location')).toBe('https://example.com/articles/minimal-ui');
     expect(redirectRes.headers.get('cache-control')).toContain('no-store');
 
-    // Verify click increment in GET /api/links
-    const listRes = await listLinks();
+    // Verify click increment in GET /api/links for the owner
+    const listRes = await listLinks(
+      new Request('http://localhost:3000/api/links', { headers: { Cookie: cookie } }),
+    );
     expect(listRes.status).toBe(200);
     const listBody = (await listRes.json()) as {
       links: Array<{ id: number; slug: string; clicks: number }>;
@@ -75,10 +84,11 @@ describe('API route handlers and /[slug] redirect', () => {
     expect(listBody.links[0].clicks).toBe(1);
     expect(listBody.stats).toEqual({ totalLinks: 1, totalClicks: 1 });
 
-    // Delete link
+    // Delete link as owner
     const deleteRes = await deleteLinkById(
       new Request(`http://localhost:3000/api/links/${createdBody.link.id}`, {
         method: 'DELETE',
+        headers: { Cookie: cookie },
       }),
       { params: Promise.resolve({ id: String(createdBody.link.id) }) },
     );
@@ -131,10 +141,22 @@ describe('API route handlers and /[slug] redirect', () => {
     expect(notFoundRes.status).toBe(404);
   });
 
-  it('streams link events over SSE and closes cleanly on abort', async () => {
+  it('streams owner-scoped link events over SSE and closes cleanly on abort', async () => {
+    const seedRes = await createLink(
+      new Request('http://localhost:3000/api/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUrl: 'https://example.com/seed', customSlug: 'seed1' }),
+      }),
+    );
+    const cookie = getCookiePair(seedRes);
+
     const controller = new AbortController();
     const sseRes = await eventsGet(
-      new Request('http://localhost:3000/api/events', { signal: controller.signal }),
+      new Request('http://localhost:3000/api/events', {
+        headers: { Cookie: cookie },
+        signal: controller.signal,
+      }),
     );
 
     expect(sseRes.status).toBe(200);
@@ -144,15 +166,13 @@ describe('API route handlers and /[slug] redirect', () => {
     const reader = sseRes.body!.getReader();
     const decoder = new TextDecoder();
 
-    // First chunk is the initial connection comment
     const initial = await reader.read();
     expect(decoder.decode(initial.value)).toContain(': connected');
 
-    // Trigger a link creation event
     await createLink(
       new Request('http://localhost:3000/api/links', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({ targetUrl: 'https://example.com/sse', customSlug: 'live' }),
       }),
     );
