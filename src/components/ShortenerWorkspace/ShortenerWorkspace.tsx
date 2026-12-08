@@ -35,7 +35,7 @@ export function ShortenerWorkspace({ initialLinks }: ShortenerWorkspaceProps) {
     try {
       return new URL(origin).host;
     } catch {
-      return 'lishort.vercel.app';
+      return 'lioshort.vercel.app';
     }
   }, [origin]);
 

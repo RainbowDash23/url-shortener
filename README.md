@@ -1,4 +1,4 @@
-# lishort
+# lioshort
 
 Acortador de URLs minimalista con interfaz utilitaria en modo claro/oscuro, redirección HTTP `302` real, conteo atómico de clics y persistencia dual: **SQLite embebido en local** y **PostgreSQL (Neon / Vercel Marketplace) 24/7 en producción**.
 
@@ -22,7 +22,7 @@ pnpm run dev
 
 Abre `http://localhost:3000`. En local la app usa `data/links.db` sin configuración adicional y sincroniza clics al instante por SSE.
 
-## Despliegue 24/7 en Vercel (`lishort.vercel.app` o dominio propio)
+## Despliegue 24/7 en Vercel (`lioshort.vercel.app` o dominio propio)
 
 Para que tus enlaces acortados funcionen en todo momento desde cualquier dispositivo sin tener tu PC encendido:
 
@@ -31,12 +31,12 @@ Para que tus enlaces acortados funcionen en todo momento desde cualquier disposi
    vercel login
    vercel link --repo
    ```
-   *(O importa `https://github.com/RainbowDash23/url-shortener` desde vercel.com nombrando el proyecto `lishort` para obtener `https://lishort.vercel.app/[slug]`).*
+   *(O importa `https://github.com/RainbowDash23/url-shortener` desde vercel.com nombrando el proyecto `lioshort` para obtener `https://lioshort.vercel.app/[slug]`).*
 2. **Añade PostgreSQL (Neon) con 1 clic en Vercel:**
    - En tu proyecto de Vercel ve a **Storage → Create Database → Neon (Postgres)**.
-   - Vercel inyecta automáticamente `POSTGRES_URL` / `DATABASE_URL`. Al recibir la primera petición, `lishort` crea la tabla `links` y sus índices automáticamente.
+   - Vercel inyecta automáticamente `POSTGRES_URL` / `DATABASE_URL`. Al recibir la primera petición, `lioshort` crea la tabla `links` y sus índices automáticamente.
 3. **(Opcional) Dominio propio o URL canónica:**
-   - Configura `NEXT_PUBLIC_BASE_URL` (ver `.env.example`) si quieres fijar un dominio personalizado como `https://lishort.link`.
+   - Configura `NEXT_PUBLIC_BASE_URL` (ver `.env.example`) si quieres fijar un dominio personalizado como `https://lioshort.link`.
 4. **Despliegue a producción:**
    - Cada `git push` a `main` despliega automáticamente, o ejecuta `vercel --prod`.
 
@@ -65,7 +65,7 @@ src/
 │       ├── links/[id]/route.ts # DELETE (eliminar enlace)
 │       └── events/route.ts     # GET stream SSE para entorno local
 ├── components/
-│   ├── HeaderBar/              # Cabecera fija con marca lishort, métricas y ThemeToggle
+│   ├── HeaderBar/              # Cabecera fija con marca lioshort, métricas y ThemeToggle
 │   ├── ThemeToggle/            # Alternador claro/oscuro persistente en localStorage
 │   ├── CreateLinkForm/         # Input de URL, alias colapsable y validación inline
 │   ├── LinksTable/             # Tabla densa, CopyButton, confirmación inline y skeleton

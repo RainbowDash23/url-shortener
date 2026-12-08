@@ -29,7 +29,7 @@ export function HeaderBar({
             <LinkSimple size={15} weight="bold" aria-hidden="true" />
           </span>
           <h1 className="truncate text-sm font-semibold tracking-tight text-fg-primary">
-            lishort
+            lioshort
           </h1>
           <span className="hidden rounded border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-fg-muted sm:inline-block">
             {originHost}

@@ -23,7 +23,7 @@ function renderNotFoundHtml(slug: string): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>404 — lishort</title>
+    <title>404 — lioshort</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -115,10 +115,10 @@ function renderNotFoundHtml(slug: string): string {
   </head>
   <body>
     <main>
-      <p class="code">HTTP 404 · lishort</p>
+      <p class="code">HTTP 404 · lioshort</p>
       <h1>Enlace corto no encontrado</h1>
       <p>El alias <code>/${safeSlug}</code> no existe o fue eliminado.</p>
-      <a href="/">Volver a lishort</a>
+      <a href="/">Volver a lioshort</a>
     </main>
   </body>
 </html>`;

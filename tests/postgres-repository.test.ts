@@ -20,7 +20,7 @@ describe('PostgresLinksRepository', () => {
         rows: [
           {
             id: '12',
-            slug: 'lishort-demo',
+            slug: 'lioshort-demo',
             target_url: 'https://vercel.com/docs',
             clicks: 4,
             created_at: new Date('2026-12-07T18:00:00.000Z'),
@@ -38,7 +38,7 @@ describe('PostgresLinksRepository', () => {
     expect(first).toEqual([
       {
         id: 12,
-        slug: 'lishort-demo',
+        slug: 'lioshort-demo',
         targetUrl: 'https://vercel.com/docs',
         clicks: 4,
         createdAt: '2026-12-07T18:00:00.000Z',

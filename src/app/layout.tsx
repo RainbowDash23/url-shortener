@@ -17,11 +17,11 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'lishort — Acortador de enlaces',
+  title: 'lioshort — Acortador de enlaces',
   description: 'Acortador de URLs minimalista con redirección HTTP 302 y conteo real de clics.',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var k='lishort-theme';var s=localStorage.getItem(k);var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var k='lioshort-theme';var s=localStorage.getItem(k);var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
 
 export default function RootLayout({
   children,

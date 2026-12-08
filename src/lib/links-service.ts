@@ -31,19 +31,19 @@ interface LinksServiceOptions {
 }
 
 const globalForPgRepo = globalThis as typeof globalThis & {
-  __lishortPgRepos?: Map<string, PostgresLinksRepository>;
+  __lioshortPgRepos?: Map<string, PostgresLinksRepository>;
 };
 
 export function getDefaultRepository(): ILinksRepository {
   const pgUrl = resolvePostgresUrl();
   if (pgUrl) {
-    if (!globalForPgRepo.__lishortPgRepos) {
-      globalForPgRepo.__lishortPgRepos = new Map();
+    if (!globalForPgRepo.__lioshortPgRepos) {
+      globalForPgRepo.__lioshortPgRepos = new Map();
     }
-    let repo = globalForPgRepo.__lishortPgRepos.get(pgUrl);
+    let repo = globalForPgRepo.__lioshortPgRepos.get(pgUrl);
     if (!repo) {
       repo = new PostgresLinksRepository(getPostgresPool(pgUrl));
-      globalForPgRepo.__lishortPgRepos.set(pgUrl, repo);
+      globalForPgRepo.__lioshortPgRepos.set(pgUrl, repo);
     }
     return repo;
   }

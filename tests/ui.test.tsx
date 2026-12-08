@@ -46,12 +46,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Minimalist lishort UI components', () => {
+describe('Minimalist lioshort UI components', () => {
   it('renders a clean empty state when no links exist', () => {
     render(
       <LinksTable
         links={[]}
-        origin="https://lishort.vercel.app"
+        origin="https://lioshort.vercel.app"
         isLoading={false}
         onDelete={vi.fn()}
       />,
@@ -63,7 +63,7 @@ describe('Minimalist lishort UI components', () => {
 
   it('toggles collapsible custom alias input with proper ARIA attributes and validates inline', async () => {
     const onCreated = vi.fn();
-    render(<CreateLinkForm originHost="lishort.vercel.app" onCreated={onCreated} />);
+    render(<CreateLinkForm originHost="lioshort.vercel.app" onCreated={onCreated} />);
 
     const urlInput = screen.getByLabelText(/URL de destino/i);
     expect(urlInput).toBeTruthy();
@@ -93,7 +93,7 @@ describe('Minimalist lishort UI components', () => {
       configurable: true,
     });
 
-    render(<CopyButton value="https://lishort.vercel.app/abc234" slug="abc234" />);
+    render(<CopyButton value="https://lioshort.vercel.app/abc234" slug="abc234" />);
 
     const copyBtn = screen.getByRole('button', { name: /Copiar enlace corto \/abc234/i });
     expect(copyBtn.textContent).toContain('Copiar');
@@ -101,7 +101,7 @@ describe('Minimalist lishort UI components', () => {
     fireEvent.click(copyBtn);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('https://lishort.vercel.app/abc234');
+      expect(writeText).toHaveBeenCalledWith('https://lioshort.vercel.app/abc234');
       expect(copyBtn.textContent).toContain('Copiado');
     });
   });
@@ -122,7 +122,7 @@ describe('Minimalist lishort UI components', () => {
     render(
       <LinksTable
         links={sampleLinks}
-        origin="https://lishort.vercel.app"
+        origin="https://lioshort.vercel.app"
         isLoading={false}
         onDelete={onDelete}
       />,
@@ -152,29 +152,29 @@ describe('Minimalist lishort UI components', () => {
     fireEvent.click(btn);
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(window.localStorage.getItem('lishort-theme')).toBe('dark');
+    expect(window.localStorage.getItem('lioshort-theme')).toBe('dark');
     expect(btn.getAttribute('aria-pressed')).toBe('true');
     expect(btn.getAttribute('aria-label')).toMatch(/Cambiar a modo claro/i);
 
     fireEvent.click(btn);
 
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(window.localStorage.getItem('lishort-theme')).toBe('light');
+    expect(window.localStorage.getItem('lioshort-theme')).toBe('light');
     expect(btn.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('renders HeaderBar with lishort branding, live metrics, and theme toggle', () => {
+  it('renders HeaderBar with lioshort branding, live metrics, and theme toggle', () => {
     render(
       <HeaderBar
         totalLinks={3}
         totalClicks={21}
-        originHost="lishort.vercel.app"
+        originHost="lioshort.vercel.app"
         syncMode="live"
       />,
     );
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('lishort');
-    expect(screen.getByText('lishort.vercel.app')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('lioshort');
+    expect(screen.getByText('lioshort.vercel.app')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Cambiar a modo/i })).toBeTruthy();
   });
 });

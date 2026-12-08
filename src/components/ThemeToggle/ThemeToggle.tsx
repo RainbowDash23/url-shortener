@@ -3,7 +3,7 @@
 import { Moon, Sun } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'lishort-theme';
+const STORAGE_KEY = 'lioshort-theme';
 
 export function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);

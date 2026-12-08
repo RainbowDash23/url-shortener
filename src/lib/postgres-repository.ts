@@ -67,14 +67,14 @@ export function resolvePostgresUrl(): string | null {
 }
 
 const globalForPg = globalThis as typeof globalThis & {
-  __lishortPgPools?: Map<string, Pool>;
+  __lioshortPgPools?: Map<string, Pool>;
 };
 
 function getPoolRegistry(): Map<string, Pool> {
-  if (!globalForPg.__lishortPgPools) {
-    globalForPg.__lishortPgPools = new Map<string, Pool>();
+  if (!globalForPg.__lioshortPgPools) {
+    globalForPg.__lioshortPgPools = new Map<string, Pool>();
   }
-  return globalForPg.__lishortPgPools;
+  return globalForPg.__lioshortPgPools;
 }
 
 export function getPostgresPool(connectionString: string): Pool {
